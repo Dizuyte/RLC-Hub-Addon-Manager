@@ -6,7 +6,7 @@
    - window.__hubPlusActiveList(): addons on right now (also used by the sandbox that runs the addons' UIs) */
 (function () {
   "use strict";
-  var HUBPLUS_VERSION = "1.1";
+  var HUBPLUS_VERSION = "1.2";
   var TEXTS = {
     fr: {
       "Addons for this save": "Addons de cette save",
@@ -44,10 +44,14 @@
       "Addons with a problem": "Addons avec un problème",
       "Addons of this save": "Addons de cette save",
       "No addons.": "Aucun addon.",
+      "All": "Tous",
+      "Turn all on": "Tout activer",
+      "Turn all off": "Tout couper",
+      "Show the addons of one developer": "Afficher les addons d'un seul dev",
       "RLC Hub Addon Manager v{v} by Milan. All rights reserved. Addons belong to their authors.": "RLC Hub Addon Manager v{v} par Milan. Tous droits réservés. Les addons appartiennent à leurs auteurs.",
     },
   };
-  var R = { list: null, pick: null, sent: "", lang: {}, loading: false };
+  var R = { list: null, pick: null, sent: "", lang: {}, loading: false, dev: null };
   function e2(s) {
     return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
       return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
@@ -206,12 +210,63 @@
     return '<div class="hubplus-warn" style="margin-top:8px;padding:8px 10px;border-radius:8px;background:rgba(234,179,8,.15);border:1px solid rgba(234,179,8,.6);font-size:12px">&#9888; ' +
       e2(T("These addons come from different people ({authors}). Some of them may not work together or may crash the game.", { authors: au.join(", ") })) + "</div>";
   }
+  /* addons sorted by developer: a filter button per developer found in the addons folder, and one block per developer */
+  function devKey(a) { return String((a && a.author) || "?").trim().toLowerCase() || "?"; }
+  function devsOf(list) {
+    var seen = {}, out = [];
+    list.forEach(function (a) {
+      var k = devKey(a);
+      if (!seen[k]) { seen[k] = { key: k, name: String(a.author || "?").trim() || "?", n: 0 }; out.push(seen[k]); }
+      seen[k].n++;
+    });
+    return out.sort(function (x, y) { return x.name.toLowerCase() < y.name.toLowerCase() ? -1 : x.name.toLowerCase() > y.name.toLowerCase() ? 1 : 0; });
+  }
+  function careerSorted(list) { return list.filter(fitsCareer).concat(list.filter(function (a) { return !fitsCareer(a); })); }
+  // the buttons of the addons, with the developer filter; st = R (new career) or E (Setup), action = toggle action of the buttons
+  function addonsBlock(list, picked, st, action) {
+    var devs = devsOf(list);
+    if (st.dev && !devs.some(function (d) { return d.key === st.dev; })) st.dev = null;
+    var chip = function (key, label, n) {
+      var on = (st.dev || "") === key;
+      return '<button class="pre-diff hubplus-dev' + (on ? " on" : "") + '" data-action="hubplus-dev" data-dev="' + e2(key) + '" aria-pressed="' + on + '" style="cursor:pointer;flex:0 0 auto;width:auto;min-width:0;padding:6px 12px">' +
+        '<span class="pre-diff-k" style="font-size:12px">' + e2(label) + ' <span style="opacity:.6;font-weight:600">' + n + "</span></span></button>";
+    };
+    var row = function (l) { return '<div class="pre-series" role="group" style="flex-wrap:wrap;margin-top:6px">' + careerSorted(l).map(function (a) { return addonButton(a, picked, action); }).join("") + "</div>"; };
+    if (devs.length < 2) return row(list);
+    var h = '<div class="hubplus-devs pre-series" role="group" aria-label="' + e2(T("Show the addons of one developer")) + '" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">' +
+      chip("", T("All"), list.length) + devs.map(function (d) { return chip(d.key, d.name, d.n); }).join("") + "</div>";
+    if (st.dev) {
+      var mine = list.filter(function (a) { return devKey(a) === st.dev; });
+      h += row(mine);
+      if (!st.locked) {
+        h += '<div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap">' +
+          '<button class="pre-diff" data-action="hubplus-devall" data-on="1" style="cursor:pointer"><span class="pre-diff-k">' + e2(T("Turn all on")) + "</span></button>" +
+          '<button class="pre-diff" data-action="hubplus-devall" data-on="0" style="cursor:pointer"><span class="pre-diff-k">' + e2(T("Turn all off")) + "</span></button></div>";
+      }
+      return h;
+    }
+    devs.forEach(function (d) {
+      h += '<div class="hubplus-devname" style="margin-top:10px;font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;opacity:.7">' + e2(d.name) + "</div>" +
+        row(list.filter(function (a) { return devKey(a) === d.key; }));
+    });
+    return h;
+  }
+  // every addon of one developer on (or off), with what they need / what needs them
+  function devAll(picked, dev, turnOn) {
+    var mine = all().filter(function (a) { return !a.hidden && devKey(a) === dev && usable(a); });
+    var out = picked.slice();
+    mine.forEach(function (a) {
+      var has = out.indexOf(a.id) >= 0;
+      if (turnOn !== has) out = toggle(out, a.id);
+    });
+    return out;
+  }
+
   function pickerHtml() {
     var v = view();
     if (!v) { ensureList(); return ""; }
     installLang();
     var list = all().filter(function (a) { return !a.hidden; });
-    list = list.filter(fitsCareer).concat(list.filter(function (a) { return !fitsCareer(a); }));
     var head = '<div class="pre-field hubplus-pick"><span>' + e2(T("Addons for this save")) + "</span>";
     if (!list.length) {
       return head + '<div class="pre-note">' + e2(T("No addon installed. Put addon folders in {dir}, then restart RLC Hub Addon Manager.", { dir: v.dir || "addons" })) + "</div>" +
@@ -224,7 +279,7 @@
     var picked = R.pick;
     var bad = (v.problems || []).map(function (p) { return e2(p.folder) + ": " + e2(p.error); });
     return head + '<div class="pre-note">' + e2(T("Pick them now: changing them once the career has started is possible from the Setup tab, but it can break the save.")) + "</div>" +
-      '<div class="pre-series" role="group" style="flex-wrap:wrap;margin-top:6px">' + list.map(function (a) { return addonButton(a, picked); }).join("") + "</div>" +
+      addonsBlock(list, picked, R, "hubplus-addon") +
       mixWarning(picked) +
       '<div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap">' +
       '<button class="pre-diff" data-action="hubplus-defaults" style="cursor:pointer"><span class="pre-diff-k">' + e2(T("Default addons")) + "</span></button>" +
@@ -256,9 +311,9 @@
     var cur = saveList() || [];
     var changed = E.pick.slice().sort().join(",") !== cur.slice().sort().join(",");
     var list = all().filter(function (a) { return !a.hidden; });
-    list = list.filter(fitsCareer).concat(list.filter(function (a) { return !fitsCareer(a); }));
+    E.locked = E.step !== 0;
     var h = '<div class="hubplus-edit" style="margin-top:8px;padding:10px;border-radius:10px;border:1px solid rgba(127,127,127,.35)">' +
-      '<div class="pre-series" role="group" style="flex-wrap:wrap">' + list.map(function (a) { return addonButton(a, E.pick, "hubplus-eaddon"); }).join("") + "</div>" + mixWarning(E.pick);
+      addonsBlock(list, E.pick, E, "hubplus-eaddon") + mixWarning(E.pick);
     if (E.step === 0) {
       h += '<div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap">' +
         '<button class="btn primary sm" data-action="hubplus-edit-apply"' + (changed ? "" : " disabled") + ">" + e2(T("Apply")) + "</button>" +
@@ -286,6 +341,15 @@
       if (el.disabled) return;
       var act = el.dataset.action;
       if (act === "hubplus-folder") { if (window.hubPlus) window.hubPlus.openFolder(); return; }
+      // --- developer filter (new-career screen, or the Setup editor when it is open)
+      var inEdit = !!(el.closest && el.closest(".hubplus-edit"));
+      if (act === "hubplus-dev") { var st = inEdit ? E : R; if (st) { st.dev = el.dataset.dev || null; render(); } return; }
+      if (act === "hubplus-devall") {
+        var on1 = el.dataset.on === "1";
+        if (inEdit) { if (E && E.step === 0 && E.dev) { E.pick = devAll(E.pick, E.dev, on1); render(); } return; }
+        if (R.dev) { R.pick = devAll((R.pick || defaults()).slice(), R.dev, on1); send(false); render(); }
+        return;
+      }
       // --- new-career screen
       if (act === "hubplus-defaults" || act === "hubplus-none" || act === "hubplus-addon") {
         if (act === "hubplus-defaults") R.pick = prune(defaults());
@@ -330,7 +394,10 @@
           if (E && E.key !== careerKey()) E = null; // another save was loaded
           var box = "";
           if (onList) {
-            var rows = onList.filter(function (id) { var a = byId(id); return !(a && a.hidden); }).map(function (id) {
+            var rows = onList.filter(function (id) { var a = byId(id); return !(a && a.hidden); }).slice().sort(function (x, y) {
+              var ax = devKey(byId(x) || { author: "~" }), ay = devKey(byId(y) || { author: "~" });
+              return ax < ay ? -1 : ax > ay ? 1 : 0;
+            }).map(function (id) {
               var a = byId(id);
               if (!a) return '<div style="opacity:.7">' + e2(id) + " (" + e2(T("not installed")) + ")</div>";
               var off = !fitsCareer(a) ? ' <span style="opacity:.7">(' + e2(careerType() === "player" ? T("Manager career only.") : T("Player career only.")) + " " + e2(T("Off in this save.")) + ")</span>" : "";
