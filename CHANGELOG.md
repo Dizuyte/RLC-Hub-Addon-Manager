@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.2
+
+- Addons sorted by developer: a filter button per developer (made from the authors found in the `addons` folder),
+  then one block per developer. *All* shows every block; one developer shows only theirs, with *Turn all on* /
+  *Turn all off*. Same in the new-career picker and in the Setup tab editor.
+
 ## v1.1
 
 - Works with RL Career Hub **0.2.0-beta.35** (the game's update). Run the new installer: it copies the updated game,
