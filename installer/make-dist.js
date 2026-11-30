@@ -10,8 +10,8 @@ try { esbuild = require("esbuild"); } catch (_e) { esbuild = require("/opt/npm-t
 const ROOT = path.join(__dirname, "..");
 const SRC = path.join(ROOT, "src");
 const OUT = path.resolve(process.argv[2] || path.join(ROOT, "dist", "RLC Hub Addon Manager"));
-const VERSION = "1.2";
-const GAME = "0.2.0-beta.35";
+const VERSION = "1.2.1";
+const GAME = "0.2.0-beta.36";
 const KEY = Buffer.from("rlc-hubplus/milan/2026/all-rights-reserved");
 const BANNER =
   "/* RLC Hub Addon Manager v" + VERSION + " (c) 2026 Milan. All rights reserved.\n" +

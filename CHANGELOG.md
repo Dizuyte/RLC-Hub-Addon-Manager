@@ -1,5 +1,9 @@
 # Changelog
 
+## v1.2.1
+
+- For **RL Career Hub 0.2.0-beta.36**. Nothing else changes: same features, your saves and addons are kept.
+
 ## v1.2
 
 - Addons sorted by developer: a filter button per developer (made from the authors found in the `addons` folder),
