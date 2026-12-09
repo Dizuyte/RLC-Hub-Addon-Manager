@@ -36,6 +36,15 @@
     global.__hubPlus = hub;
     // hook "watch-check" (RLC Hub Addon Manager puts it in main.js): is a match watched with these bots valid? true/false, or null = game's rule
     global.__hubWatchOk = function (stats) { try { return hub.runHook("watch-check", [stats]); } catch (e) { return null; } };
+    // Kick Off (game 0.2.0-beta.38+) builds its clubs with engine.generateLeague: that league gets no addon
+    try {
+      const ko = mainBridge("kickoff");
+      if (ko && typeof ko.base === "function" && !ko.base.__hubPlus) {
+        const base = ko.base;
+        ko.base = function () { return hub.withoutAddons(base, this, arguments); };
+        ko.base.__hubPlus = true;
+      }
+    } catch (e) { log("kickoff: " + e.message); }
     hub.load();
     log(hub.addons.length + " addon(s) found in " + dirs.join(" + ") + (hub.problems.length ? ", " + hub.problems.length + " with a problem" : ""));
     for (const p of hub.problems) log("problem in " + p.folder + ": " + p.error);

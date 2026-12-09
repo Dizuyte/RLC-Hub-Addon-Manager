@@ -10,8 +10,8 @@ try { esbuild = require("esbuild"); } catch (_e) { esbuild = require("/opt/npm-t
 const ROOT = path.join(__dirname, "..");
 const SRC = path.join(ROOT, "src");
 const OUT = path.resolve(process.argv[2] || path.join(ROOT, "dist", "RLC Hub Addon Manager"));
-const VERSION = "1.2.1";
-const GAME = "0.2.0-beta.36";
+const VERSION = "1.3.0";
+const GAME = "0.2.0-beta.38";
 const KEY = Buffer.from("rlc-hubplus/milan/2026/all-rights-reserved");
 const BANNER =
   "/* RLC Hub Addon Manager v" + VERSION + " (c) 2026 Milan. All rights reserved.\n" +
@@ -20,8 +20,8 @@ const BANNER =
   "   Writing addons that run inside RLC Hub Addon Manager is allowed: see LICENSE.txt. */\n";
 
 // the game's check of a watched match: 6 bots, 6 cars, 3 blue, 3 orange. Its names change with every game build,
-// so the installer finds it with a pattern (works on 0.2.0-beta.33, .34 and .35).
-const WATCH_RE = "(_0x[0-9a-f]+)\\[[^\\]]+\\]===0x6&&\\1\\[[^\\]]+\\]===0x6&&\\1\\[[^\\]]+\\]===0x3&&\\1\\[[^\\]]+\\]===0x3";
+// so the installer finds it with a pattern (beta.33 to .36 compare with 6 and 3; beta.38 with the expected number of bots).
+const WATCH_RE = "(_0x[0-9a-f]+)\\[[^\\]]+\\]===(0x6|_0x[0-9a-f]+)&&\\1\\[[^\\]]+\\]===\\2&&\\1\\[[^\\]]+\\]===(0x3|_0x[0-9a-f]+)&&\\1\\[[^\\]]+\\]===\\3";
 const min = (file) =>
   esbuild.transformSync(fs.readFileSync(path.join(SRC, file), "utf8"), { minify: true, legalComments: "none", charset: "utf8" }).code;
 const chunk = (...files) => "\n;" + BANNER + files.map(min).join("\n;");

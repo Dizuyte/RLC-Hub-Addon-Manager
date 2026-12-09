@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.3.0
+
+- For **RL Career Hub 0.2.0-beta.38**. Your saves and addons are kept.
+- **Kick Off** (the game's new quick match mode): no addon runs there. The clubs it builds stay the game's own, and the
+  addons you picked on the new-career screen are not lost if you open Kick Off before starting the career.
+- The `watch-check` hook (a watched match with another number of bots) is found in the new game code too.
+
 ## v1.2.1
 
 - For **RL Career Hub 0.2.0-beta.36**. Nothing else changes: same features, your saves and addons are kept.

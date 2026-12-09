@@ -87,8 +87,11 @@ function createHub(env) {
   // A save made before RLC Hub Addon Manager (imported from the normal game): no addon, except the ones whose data is already in it.
   function infer(st) { return normalize(addons.filter((a) => a.legacyKeys.some((k) => st[k] != null)).map((a) => a.id)); }
   const cache = new WeakMap();
+  const NONE = new Set();
   function ensure(st) {
     if (!st || typeof st !== "object") return new Set();
+    // Kick Off (quick match outside any career, game 0.2.0-beta.38+): no addon runs there
+    if (st.kickoff) return NONE;
     let rec = st.hubPlus;
     if (!rec || typeof rec !== "object" || !Array.isArray(rec.on)) {
       rec = st.hubPlus = { v: VERSION, on: infer(st), imported: true, locked: true };
@@ -121,6 +124,8 @@ function createHub(env) {
 
   let pending = null;   // Set picked on the new-career screen, before the save exists
   let creating = null;  // Set used while engine.generateLeague builds the new save
+  let bare = 0;         // > 0 while the game builds a league that is not a career (Kick Off clubs): no addon, picked list kept
+  function withoutAddons(fn, self, args) { bare++; try { return fn.apply(self, args); } finally { bare--; } }
   function setPending(list) { pending = new Set(normalize(list)); return Array.from(pending); }
   function activeSet(st) {
     if (creating) return creating;
@@ -176,6 +181,16 @@ function createHub(env) {
     const gen = engine.generateLeague;
     if (typeof gen !== "function" || gen.__hubPlusRoot) return;
     engine.generateLeague = function (cfg) {
+      // Kick Off builds its clubs with generateLeague: no addon there, and the list picked for the next career stays
+      if (bare || (cfg && typeof cfg === "object" && cfg.leagueName === "Kick Off" && cfg.playerName === "")) {
+        const prevC = creating;
+        creating = NONE;
+        try {
+          const st = gen.apply(this, arguments);
+          if (st && typeof st === "object") st.hubPlus = { v: VERSION, on: [], locked: true, kickoff: true };
+          return st;
+        } finally { creating = prevC; }
+      }
       // a player career keeps only the addons made for it (and the other way round)
       const career = cfg && typeof cfg === "object" && cfg.mode === "player" ? "player" : "manager";
       const set = new Set(normalize(Array.from(pending || defaults()), career));
@@ -422,7 +437,7 @@ function createHub(env) {
 
   return {
     VERSION, addons, byId, problems, normalize, defaults, infer, ensure, setPending, editSave, activeSet, on, onArgs, gate,
-    load, attachWindows, patchSnapshot, listView, runAction, isState, runHook,
+    load, attachWindows, patchSnapshot, listView, runAction, isState, runHook, withoutAddons,
     get pending() { return pending ? Array.from(pending) : null; },
   };
 }
